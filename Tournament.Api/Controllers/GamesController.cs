@@ -21,7 +21,7 @@ namespace Tournament.Api.Controllers
 
             if (!string.IsNullOrEmpty(sortField))
             {
-                switch (sortField.ToLower())
+                switch (sortField)
                 {
                     case "title":
                         games = ascending ? games.OrderBy(g => g.Title).ToList() : games.OrderByDescending(g => g.Title).ToList();

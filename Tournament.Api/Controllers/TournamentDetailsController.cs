@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Tournament.Core.DTOs;
 using Tournament.Core.Entities;
 using Tournament.Core.Repositories;
+using Tournament.Data.Repositories;
 
 namespace Tournament.Api.Controllers
 {
@@ -14,15 +15,41 @@ namespace Tournament.Api.Controllers
     {
         // GET: api/TournamentDetails
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<TournamentDetailsDto>>> GetTournamentDetails(bool includeGames = false)
+        public async Task<ActionResult<IEnumerable<TournamentDetailsDto>>> GetTournamentDetails(bool includeGames = false, string? sortField = null, bool ascending = true)
         {
-            //var tournaments = await unitOfWork.TournamentRepository.GetAllAsync();
-            //var dto = mapper.Map<IEnumerable<TournamentDetailsDto>>(tournaments);
+            var tournaments = await unitOfWork.TournamentRepository.GetAllAsync(includeGames);
 
-            var dto = includeGames ? mapper.Map<IEnumerable<TournamentDetailsDto>>(await unitOfWork.TournamentRepository.GetAllAsync(true))
-                : mapper.Map<IEnumerable<TournamentDetailsDto>>(await unitOfWork.TournamentRepository.GetAllAsync());
+            if (!string.IsNullOrEmpty(sortField))
+            {
+                switch (sortField.ToLower())
+                {
+                    case "title":
+                        tournaments = ascending ? tournaments.OrderBy(t => t.Title).ToList() : tournaments.OrderByDescending(t => t.Title).ToList();
+                        break;
 
-            return Ok(dto);
+                    case "startdate":
+                        tournaments = ascending ? tournaments.OrderBy(t => t.StartDate).ToList() : tournaments.OrderByDescending(t => t.StartDate).ToList();
+                        break;
+                    case "games title":
+                        tournaments = ascending
+                            ? tournaments.OrderBy(t => t.Games?.FirstOrDefault()?.Title).ToList()
+                            : tournaments.OrderByDescending(t => t.Games?.FirstOrDefault()?.Title).ToList();
+                        break;
+
+                    case "games time":
+                        tournaments = ascending
+                            ? tournaments.OrderBy(t => t.Games?.FirstOrDefault()?.Time).ToList()
+                            : tournaments.OrderByDescending(t => t.Games?.FirstOrDefault()?.Time).ToList();
+                        break;
+
+                    default:
+                        return BadRequest("Invalid sort field");
+                }
+            }
+
+            // Map entities to DTOs and return
+            var tournamentDtos = mapper.Map<IEnumerable<TournamentDetailsDto>>(tournaments);
+            return Ok(tournamentDtos);
         }
 
         // GET: api/TournamentDetails/5
@@ -122,7 +149,7 @@ namespace Tournament.Api.Controllers
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeleteTournamentDetails(int id)
         {
-            TournamentDetails tournamentDetails = await unitOfWork.TournamentRepository.GetAsync(id);
+            TournamentDetails? tournamentDetails = await unitOfWork.TournamentRepository.GetAsync(id);
             if (tournamentDetails == null)
             {
                 return NotFound();
